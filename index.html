@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hydro Chem Industries — Quote Generator</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --paper:#ffffff; --ink:#1f2937; --muted:#6b7280;
+      --accent:#2563eb; --accent-ink:#ffffff; --line:#e5e7eb; --chip:#eef2ff;
+    }
+    [data-theme="dark"]{
+      --bg:#0f172a; --paper:#0b1220; --ink:#e5e7eb; --muted:#9ca3af;
+      --accent:#60a5fa; --accent-ink:#0b1220; --line:#1f2937; --chip:#111827;
+    }
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif}
+    .container{max-width:960px;margin:24px auto;padding:16px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-bottom:12px}
+    .btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+    .btn.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+    .btn.warn{background:#ef4444;color:#fff}
+    .paper{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.06);padding:24px}
+    .grid{display:grid;gap:12px}
+    .grid-2{grid-template-columns:1fr 1fr}
+    .row{display:flex;gap:12px;align-items:center}
+    .spacer{flex:1}
+    h1{font-size:22px;margin:0}
+    h2{font-size:18px;margin:4px 0 0}
+    h3{font-size:14px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+    label{font-size:12px;color:var(--muted)}
+    input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink)}
+    textarea{min-height:72px;resize:vertical}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:12px}
+    .header{display:flex;gap:12px;justify-content:space-between}
+    .company{max-width:60%}
+    .kvs{display:grid;gap:4px;justify-items:end}
+    .kvs div{font-size:13px}
+    .kvs strong{font-weight:600}
+    table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+    thead th{background:rgba(127,127,127,.08);text-align:left;font-weight:600;padding:10px;border-bottom:1px solid var(--line)}
+    td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+    td.num, th.num{text-align:right}
+    td.actions{text-align:center}
+    .totals{margin-top:8px;display:flex;justify-content:flex-end}
+    .card{min-width:280px;border:1px solid var(--line);border-radius:10px;padding:12px;background:linear-gradient(to bottom, rgba(127,127,127,.05), transparent)}
+    .big{font-size:18px;font-weight:700}
+    .muted{color:var(--muted)}
+    .right{text-align:right}
+    .center{text-align:center}
+    .hidden{display:none !important}
+    .note{font-size:12px;color:var(--muted)}
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px}
+    .divider{height:1px;background:var(--line);margin:8px 0}
+    .theme-toggle{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:6px 10px}
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+    .modal{max-width:840px;width:100%;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:16px}
+    .table-sm th,.table-sm td{padding:6px;border-bottom:1px solid var(--line)}
+    /* PRINT: compact and scale-to-fit single page */
+    @media print{
+      html,body{background:#fff}
+      .toolbar,.theme-toggle,.overlay{display:none !important}
+      .paper{box-shadow:none;border:0}
+      input,select,textarea,button{appearance:none;-webkit-appearance:none;border:0;padding:0;background:transparent;color:#000}
+      a{color:#000;text-decoration:none}
+      @page{size:A4;margin:10mm}
+      body{font-size:11px;line-height:1.25}
+      h1{font-size:16px;margin:0 0 4px}
+      h2{font-size:14px;margin:0}
+      h3{font-size:11px;margin:8px 0 6px;letter-spacing:.06em}
+      .paper{padding:10mm}
+      table thead th{padding:6px 6px}
+      td{padding:4px 6px}
+      .note{font-size:10px}
+      .card{padding:10px}
+      .tag{padding:1px 6px}
+      :root{ --print-scale: 1; }
+      #quote{
+        width: 190mm;
+        transform: scale(var(--print-scale));
+        transform-origin: top left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="toolbar">
+      <span class="theme-toggle">
+        <span class="muted">Theme</span>
+        <button id="toggleTheme" class="btn secondary" type="button">Dark/Light</button>
+      </span>
+      <button id="newBtn" class="btn secondary" type="button">New quote</button>
+      <button id="saveBtn" class="btn" type="button">Save</button>
+      <button id="pdfBtn" class="btn" type="button">Download PDF</button>
+      <button id="shareBtn" class="btn" type="button">Share</button>
+      <button id="adminBtn" class="btn secondary" type="button">Admin</button>
+    </div>
+
+    <div id="quote" class="paper">
+      <!-- Header -->
+      <div class="header">
+        <div class="company">
+          <h1>Hydro Chem Industries</h1>
+          <div class="muted">
+            Plot No. 28, Sai Nagar Colony, Risala Bazar<br />
+            Secunderabad, TS, India<br />
+            Email: sales@hydrochemindustries.com • Website: www.hydrochemindustries.com
+          </div>
+          <div class="row" style="margin-top:8px">
+            <span class="tag">GST: 18% standard</span>
+            <span class="tag">XL Gum: 5% GST</span>
+          </div>
+        </div>
+        <div class="kvs">
+          <div><strong>Quotation</strong></div>
+          <div>Quote #: <span id="qNo" class="mono"></span></div>
+          <div>Date: <span id="qDate" class="mono"></span></div>
+          <div>Valid Until: <span id="qValid" class="mono"></span></div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Customer -->
+      <h3>Bill To</h3>
+      <div class="grid grid-2">
+        <div>
+          <label>Customer Name</label>
+          <input id="c_name" placeholder="Customer Name" />
+        </div>
+        <div>
+          <label>Email</label>
+          <input id="c_email" placeholder="name@example.com" />
+        </div>
+        <div>
+          <label>Phone</label>
+          <input id="c_phone" placeholder="9876543210" />
+        </div>
+        <div>
+          <label>GST Number</label>
+          <input id="c_gst" placeholder="27AABCU9603R1ZX" />
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Address</label>
+        <textarea id="c_addr" placeholder="Street, Area, City, PIN, State"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div>
+          <label>Quote Expiry Date</label>
+          <input id="c_expiry" type="date" />
+        </div>
+        <span class="spacer"></span>
+        <div>
+          <label>Sales Representative</label>
+          <input id="c_rep" placeholder="Sales Rep Name" />
+        </div>
+      </div>
+
+      <!-- Items -->
+      <h3>Items</h3>
+      <div class="note">GST per line auto-applies: 18% for all except 5% for XL Gum, with live totals and read-only GST columns.</div>
+      <div style="margin:8px 0">
+        <button id="addRowBtn" class="btn secondary" type="button">+ Add Item</button>
+      </div>
+      <div style="overflow:auto;border-radius:10px;border:1px solid var(--line)">
+        <table id="itemTable">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th class="num">Qty (Liter)</th>
+              <th class="num">Unit Price (₹)</th>
+              <th class="num">Total (₹)</th>
+              <th class="num">GST %</th>
+              <th class="num">GST Amount (₹)</th>
+              <th class="actions">Action</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Totals -->
+      <div class="totals">
+        <div class="card">
+          <div class="row">
+            <span>Subtotal</span>
+            <span class="spacer"></span>
+            <span class="mono" id="t_sub">0.00</span>
+          </div>
+          <div class="row">
+            <span>Tax (GST)</span>
+            <span class="spacer"></span>
+            <span class="mono" id="t_tax">0.00</span>
+          </div>
+          <div class="divider"></div>
+          <div class="row big">
+            <span>TOTAL</span>
+            <span class="spacer"></span>
+            <span class="mono" id="t_grand">0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notes -->
+      <h3>Notes / Terms</h3>
+      <textarea id="c_notes" placeholder="Payment terms, delivery schedule, freight, validity, etc."></textarea>
+
+      <!-- Signature -->
+      <div style="margin-top:24px" class="center">
+        <div style="height:1px;background:var(--line);width:260px;margin:24px auto 8px"></div>
+        <div class="muted">Authorised Signatory</div>
+      </div>
+    </div>
+
+    <!-- Admin modal -->
+    <div id="adminOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="row">
+          <h2>Admin</h2>
+          <span class="spacer"></span>
+          <button id="closeAdmin" class="btn secondary" type="button">Close</button>
+        </div>
+        <div id="adminLogin">
+          <div class="divider"></div>
+          <div class="row">
+            <div style="min-width:280px;flex:1">
+              <label>Password</label>
+              <input id="adminPwd" type="password" placeholder="Enter admin password" />
+            </div>
+            <button id="adminGo" class="btn" type="button">Login</button>
+          </div>
+        </div>
+        <div id="adminDash" class="hidden">
+          <div class="divider"></div>
+          <div class="row" style="gap:8px">
+            <input id="qSearch" placeholder="Search customer / quote no / GST…" />
+            <span class="spacer"></span>
+            <button id="exportCsv" class="btn secondary" type="button">Export CSV</button>
+            <button id="purgeAll" class="btn warn" type="button">Delete all</button>
+          </div>
+          <div style="overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px">
+            <table class="table-sm" style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Quote #</th>
+                  <th>Customer</th>
+                  <th class="num">Total (₹)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // Constants
+  const GST_DEFAULT = 18;
+  const GST_GUM = 5;
+  const ADMIN_PASS = "admin@123";
+  const KEY_COUNTER = "hci_quote_counter";
+  const KEY_QUOTES  = "hci_quotes";
+  const KEY_THEME   = "hci_theme";
+
+  // Elements
+  const qNoEl = document.getElementById("qNo");
+  const qDateEl = document.getElementById("qDate");
+  const qValidEl = document.getElementById("qValid");
+  const expiryEl = document.getElementById("c_expiry");
+  const tbody = document.getElementById("tbody");
+  const tSub = document.getElementById("t_sub");
+  const tTax = document.getElementById("t_tax");
+  const tGrand = document.getElementById("t_grand");
+  const quoteEl = document.getElementById("quote");
+
+  // Toolbar
+  document.getElementById("toggleTheme").onclick = toggleTheme;
+  document.getElementById("newBtn").onclick = newQuote;
+  document.getElementById("saveBtn").onclick = saveQuote;
+  document.getElementById("pdfBtn").onclick = downloadPDF;
+  document.getElementById("shareBtn").onclick = shareQuote;
+  document.getElementById("adminBtn").onclick = openAdmin;
+
+  // Admin
+  const adminOverlay = document.getElementById("adminOverlay");
+  document.getElementById("closeAdmin").onclick = () => adminOverlay.classList.add("hidden");
+  document.getElementById("adminGo").onclick = adminLogin;
+  document.getElementById("exportCsv").onclick = exportCsv;
+  document.getElementById("purgeAll").onclick = purgeAll;
+  document.getElementById("qSearch").oninput = buildAdminRows;
+
+  // Item table
+  document.getElementById("addRowBtn").onclick = addRow;
+
+  // Theme init
+  initTheme();
+
+  // Quote init
+  qNoEl.textContent = generateQuoteNumber();
+  qDateEl.textContent = new Date().toLocaleDateString();
+  expiryEl.onchange = () => qValidEl.textContent = expiryEl.value || "";
+  addRow();
+  recalc();
+
+  // Load from URL param ?q= (base64)
+  tryLoadFromLink();
+
+  // Functions
+
+  function initTheme(){
+    const saved = localStorage.getItem(KEY_THEME) || "light";
+    document.documentElement.setAttribute("data-theme", saved);
+  }
+  function toggleTheme(){
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem(KEY_THEME, next);
+  }
+
+  function getCounter(){
+    const year = new Date().getFullYear();
+    const raw = localStorage.getItem(KEY_COUNTER);
+    let obj = raw ? JSON.parse(raw) : { year, n: 0 };
+    if(obj.year !== year){ obj = { year, n: 0 }; }
+    return obj;
+  }
+  function setCounter(obj){
+    localStorage.setItem(KEY_COUNTER, JSON.stringify(obj));
+  }
+  function generateQuoteNumber(){
+    const y = new Date().getFullYear();
+    const c = getCounter();
+    const next = c.n + 1;
+    return `Q-${y}-${String(next).padStart(3,"0")}`;
+  }
+  function bumpCounter(){
+    const c = getCounter();
+    c.n += 1;
+    setCounter(c);
+  }
+
+  function productOptionsHTML(selected=""){
+    const items = [
+      "XL AlkoFree",
+      "XL WASH",
+      "XL Fount Prime",
+      "XL Fount 505",
+      "XL PlateCleaner",
+      "XL Fount NewsPro",
+      "XL Gum"
+    ];
+    return `<option value="">Select Product</option>` + items.map(p=>{
+      const sel = p===selected ? "selected" : "";
+      return `<option value="${p}" ${sel}>${p}</option>`;
+    }).join("");
+  }
+
+  function rowTemplate(){
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>
+        <select class="product">${productOptionsHTML()}</select>
+      </td>
+      <td class="num">
+        <input class="qty mono" type="number" min="0" step="0.01" value="1">
+      </td>
+      <td class="num">
+        <input class="price mono" type="number" min="0" step="0.01" value="0.00">
+      </td>
+      <td class="num mono total">0.00</td>
+      <td class="num mono gstp">18%</td>
+      <td class="num mono gsta">0.00</td>
+      <td class="actions">
+        <button class="btn secondary btn-del" type="button">✕</button>
+      </td>
+    `;
+    tr.querySelector(".product").onchange = ()=>{ applyGST(tr); recalc(); };
+    tr.querySelector(".qty").oninput = recalc;
+    tr.querySelector(".price").oninput = recalc;
+    tr.querySelector(".btn-del").onclick = ()=>{ tr.remove(); recalc(); };
+    return tr;
+  }
+
+  function addRow(){
+    const tr = rowTemplate();
+    tbody.appendChild(tr);
+    applyGST(tr);
+    recalc();
+  }
+
+  function applyGST(tr){
+    const p = tr.querySelector(".product").value || "";
+    const gst = (p === "XL Gum") ? GST_GUM : GST_DEFAULT;
+    tr.querySelector(".gstp").textContent = gst + "%";
+  }
+
+  function recalc(){
+    let sub=0, tax=0;
+    [...tbody.querySelectorAll("tr")].forEach(tr=>{
+      const qty = parseFloat(tr.querySelector(".qty").value||0);
+      const price = parseFloat(tr.querySelector(".price").value||0);
+      const line = qty * price;
+      tr.querySelector(".total").textContent = line.toFixed(2);
+      const gstp = parseFloat(tr.querySelector(".gstp").textContent.replace("%","")||0);
+      const gsta = line * gstp / 100;
+      tr.querySelector(".gsta").textContent = gsta.toFixed(2);
+      sub += line; tax += gsta;
+    });
+    tSub.textContent = sub.toFixed(2);
+    tTax.textContent = tax.toFixed(2);
+    tGrand.textContent = (sub + tax).toFixed(2);
+    qValidEl.textContent = document.getElementById("c_expiry").value || "";
+  }
+
+  function collectQuote(){
+    const items = [...tbody.querySelectorAll("tr")].map(tr=>({
+      product: tr.querySelector(".product").value,
+      qty: Number(tr.querySelector(".qty").value||0),
+      price: Number(tr.querySelector(".price").value||0),
+      total: Number(tr.querySelector(".total").textContent||0),
+      gstp: tr.querySelector(".gstp").textContent,
+      gsta: Number(tr.querySelector(".gsta").textContent||0),
+    }));
+    return {
+      number: qNoEl.textContent,
+      date: qDateEl.textContent,
+      expiry: qValidEl.textContent,
+      customer: {
+        name: document.getElementById("c_name").value,
+        email: document.getElementById("c_email").value,
+        phone: document.getElementById("c_phone").value,
+        gst: document.getElementById("c_gst").value,
+        addr: document.getElementById("c_addr").value
+      },
+      items,
+      subtotal: Number(tSub.textContent),
+      tax: Number(tTax.textContent),
+      total: Number(tGrand.textContent),
+      notes: document.getElementById("c_notes").value,
+      salesRep: document.getElementById("c_rep").value,
+      savedAt: new Date().toISOString()
+    };
+  }
+
+  function fillQuote(q){
+    qNoEl.textContent = q.number || generateQuoteNumber();
+    qDateEl.textContent = q.date || new Date().toLocaleDateString();
+    qValidEl.textContent = q.expiry || "";
+    document.getElementById("c_name").value = q.customer?.name || "";
+    document.getElementById("c_email").value = q.customer?.email || "";
+    document.getElementById("c_phone").value = q.customer?.phone || "";
+    document.getElementById("c_gst").value = q.customer?.gst || "";
+    document.getElementById("c_addr").value = q.customer?.addr || "";
+    document.getElementById("c_notes").value = q.notes || "";
+    document.getElementById("c_rep").value = q.salesRep || "";
+    document.getElementById("c_expiry").value = q.expiry ? q.expiry : "";
+    tbody.innerHTML = "";
+    (q.items||[]).forEach(it=>{
+      const tr = rowTemplate();
+      tr.querySelector(".product").value = it.product || "";
+      tr.querySelector(".qty").value = it.qty ?? 0;
+      tr.querySelector(".price").value = it.price ?? 0;
+      applyGST(tr);
+      tbody.appendChild(tr);
+    });
+    if((q.items||[]).length===0){ addRow(); }
+    recalc();
+  }
+
+  function getQuotes(){
+    try{ return JSON.parse(localStorage.getItem(KEY_QUOTES)||"[]"); }catch{return []}
+  }
+  function setQuotes(arr){
+    localStorage.setItem(KEY_QUOTES, JSON.stringify(arr));
+  }
+
+  function saveQuote(){
+    recalc();
+    const q = collectQuote();
+    const list = getQuotes();
+    const idx = list.findIndex(x=>x.number===q.number);
+    if(idx>=0){ list[idx] = q; } else { list.push(q); bumpCounter(); }
+    setQuotes(list);
+    alert("Quote saved: " + q.number);
+    buildAdminRows();
+  }
+
+  function newQuote(){
+    document.getElementById("c_name").value = "";
+    document.getElementById("c_email").value = "";
+    document.getElementById("c_phone").value = "";
+    document.getElementById("c_gst").value = "";
+    document.getElementById("c_addr").value = "";
+    document.getElementById("c_notes").value = "";
+    document.getElementById("c_rep").value = "";
+    document.getElementById("c_expiry").value = "";
+    qValidEl.textContent = "";
+    qDateEl.textContent = new Date().toLocaleDateString();
+    qNoEl.textContent = generateQuoteNumber();
+    tbody.innerHTML = "";
+    addRow();
+    recalc();
+  }
+
+  // ---- Single-page print fit ----
+  function mmToPx(mm){ return mm * 3.7795275591; } // 1mm = ~3.78 CSS px
+  function fitToOnePage(){
+    const printableHeightPx = mmToPx(297 - 20); // 10mm top/bottom margins
+    const rect = quoteEl.getBoundingClientRect();
+    let scale = Math.min(1, printableHeightPx / rect.height);
+    scale = Math.max(scale, 0.5); // minimum readable
+    document.documentElement.style.setProperty('--print-scale', scale.toFixed(3));
+  }
+  window.addEventListener('beforeprint', fitToOnePage);
+  window.addEventListener('afterprint', () => {
+    document.documentElement.style.removeProperty('--print-scale');
+  });
+
+  // Ensure a quote exists in history
+  function ensureSaved(){
+    recalc();
+    const q = collectQuote();
+    const list = getQuotes();
+    const idx = list.findIndex(x=>x.number===q.number);
+    if(idx>=0){ list[idx] = q; } else { list.push(q); bumpCounter(); }
+    setQuotes(list);
+  }
+
+  function downloadPDF(){
+    ensureSaved();   // auto-save so Admin shows it
+    fitToOnePage();
+    setTimeout(()=>window.print(), 20);
+  }
+
+  function encodeLinkData(obj){
+    const json = JSON.stringify(obj);
+    const b64 = btoa(unescape(encodeURIComponent(json)));
+    return b64;
+  }
+  function decodeLinkData(b64){
+    const json = decodeURIComponent(escape(atob(b64)));
+    return JSON.parse(json);
+  }
+
+  function shareQuote(){
+    ensureSaved();   // auto-save for history
+    recalc();
+    const q = collectQuote();
+    const url = new URL(window.location.href);
+    url.searchParams.set("q", encodeLinkData(q));
+    const summary = `Quote ${q.number} • ${q.customer.name||"Customer"} • Total ₹${q.total.toFixed(2)} • Valid ${q.expiry||"-"}`;
+    if(navigator.share){
+      navigator.share({
+        title: "Quotation " + q.number,
+        text: summary,
+        url: url.toString()
+      }).catch(()=>{});
+      return;
+    }
+    const body = `${summary}\n\nLink: ${url.toString()}`;
+    const choice = confirm("Use email client? Click Cancel for WhatsApp.");
+    if(choice){
+      window.location.href = "mailto:?subject=" + encodeURIComponent("Quotation " + q.number) + "&body=" + encodeURIComponent(body);
+    }else{
+      window.location.href = "whatsapp://send?text=" + encodeURIComponent(body);
+    }
+  }
+
+  function tryLoadFromLink(){
+    const url = new URL(window.location.href);
+    const qParam = url.searchParams.get("q");
+    if(!qParam) return;
+    try{
+      const q = decodeLinkData(qParam);
+      fillQuote(q);
+    }catch(e){}
+  }
+
+  // Admin
+  function openAdmin(){
+    adminOverlay.classList.remove("hidden");
+    if(sessionStorage.getItem("hci_admin_ok")==="1"){
+      document.getElementById("adminLogin").classList.add("hidden");
+      document.getElementById("adminDash").classList.remove("hidden");
+      buildAdminRows();
+    }else{
+      document.getElementById("adminLogin").classList.remove("hidden");
+      document.getElementById("adminDash").classList.add("hidden");
+    }
+  }
+  function adminLogin(){
+    const v = document.getElementById("adminPwd").value;
+    if(v===ADMIN_PASS){
+      sessionStorage.setItem("hci_admin_ok","1");
+      document.getElementById("adminLogin").classList.add("hidden");
+      document.getElementById("adminDash").classList.remove("hidden");
+      buildAdminRows();
+    }else{
+      alert("Incorrect password");
+    }
+  }
+  function buildAdminRows(){
+    const q = getQuotes().slice().sort((a,b)=> (a.savedAt||"").localeCompare(b.savedAt||"")).reverse();
+    const term = (document.getElementById("qSearch").value||"").toLowerCase();
+    const rows = q.filter(x=>{
+      const hay = [x.number, x.date, x.customer?.name, x.customer?.gst, x.total].join(" ").toLowerCase();
+      return hay.includes(term);
+    }).map(x=>{
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${x.date||""}</td>
+        <td class="mono">${x.number}</td>
+        <td>${(x.customer?.name||"")}</td>
+        <td class="num mono">${Number(x.total||0).toFixed(2)}</td>
+        <td>
+          <button class="btn secondary btn-view" type="button">View</button>
+          <button class="btn secondary btn-copy" type="button">Copy link</button>
+          <button class="btn warn btn-del" type="button">Delete</button>
+        </td>
+      `;
+      tr.querySelector(".btn-view").onclick = ()=>{ fillQuote(x); adminOverlay.classList.add("hidden"); };
+      tr.querySelector(".btn-copy").onclick = ()=>{
+        const url = new URL(window.location.href);
+        url.searchParams.set("q", encodeLinkData(x));
+        navigator.clipboard.writeText(url.toString()).then(()=>alert("Link copied to clipboard"));
+      };
+      tr.querySelector(".btn-del").onclick = ()=>{
+        const all = getQuotes();
+        const idx = all.findIndex(r=>r.number===x.number);
+        if(idx>=0){ all.splice(idx,1); setQuotes(all); buildAdminRows(); }
+      };
+      return tr;
+    });
+    const host = document.getElementById("adminRows");
+    host.innerHTML = "";
+    rows.forEach(r=>host.appendChild(r));
+  }
+
+  function exportCsv(){
+    const list = getQuotes();
+    const cols = [
+      "number","date","expiry","cust_name","cust_email","cust_phone","cust_gst","cust_addr",
+      "subtotal","tax","total","salesRep","notes","savedAt","items_count"
+    ];
+    const header = cols.join(",");
+    const lines = list.map(q=>{
+      const esc = v => ('"'+String(v??"").replace(/"/g,'""')+'"');
+      return [
+        esc(q.number),esc(q.date),esc(q.expiry),
+        esc(q.customer?.name),esc(q.customer?.email),esc(q.customer?.phone),esc(q.customer?.gst),esc(q.customer?.addr),
+        esc(q.subtotal),esc(q.tax),esc(q.total),esc(q.salesRep),esc(q.notes),esc(q.savedAt),esc((q.items||[]).length)
+      ].join(",");
+    });
+    const csv = [header].concat(lines).join("\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "quotes.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function purgeAll(){
+    if(!confirm("Delete ALL saved quotes? This cannot be undone.")) return;
+    localStorage.removeItem(KEY_QUOTES);
+    buildAdminRows();
+  }
+})();
+</script>
+</body>
+</html>
